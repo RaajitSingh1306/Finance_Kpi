@@ -1,6 +1,6 @@
 # Finance KPI Pipeline — Automated Portfolio Analytics
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](#10-getting-started)
+[![Python](https://img.shields.io/badge/Python-3.15.2%20tested-blue)](#10-getting-started)
 [![Yahoo Finance](https://img.shields.io/badge/Data-Yahoo%20Finance%20API-orange)](#5-data)
 [![Analytics](https://img.shields.io/badge/KPIs-CAGR%20%7C%20Sharpe%20%7C%20Max%20DD-emerald)](#8-results--evaluation)
 [![CLI Tool](https://img.shields.io/badge/CLI-Configurable%20Pipeline-purple)](#10-getting-started)
@@ -54,7 +54,7 @@ Given one or more asset tickers and a time window, the pipeline:
 - **Eliminating Manual Spreadsheet Errors**: Retail investors and analysts frequently miscalculate annualized returns and Sharpe ratios by neglecting compounding, leap trading days, dividend adjustments, or risk-free adjustments.
 - **Consistent Benchmark Comparisons**: Provides a reproducible CLI to compare individual equities against market indices under identical risk-free rate and calendar assumptions.
 - **Automated Batch Processing**: Processes any list of tickers sequentially in one command and writes a chart per ticker plus one summary csv.
-- **Foundational Engine**: Acts as the core analytical engine reused in downstream projects like the Global Market HeatMap and Nifty Sector Rotation strategy.
+- **Foundational Engine**: Its KPI formulas informed the Global Market HeatMap and Nifty Sector Rotation projects (no shared code: each repo has its own implementation).
 
 ---
 
@@ -101,11 +101,11 @@ Given one or more asset tickers and a time window, the pipeline:
 
 | Library / Tool | Version | Purpose | Rationale |
 | --- | --- | --- | --- |
-| **Python** | `>=3.10` | Core runtime | Standard high-performance scientific programming runtime |
-| **yfinance** | `>=0.2.36` (results produced on 1.2.0) | Market data ingestion | Free, reliable access to global OHLCV history with split/dividend adjustments |
-| **pandas** | `>=2.0` | Time series manipulation | Fast indexed operations, date slicing, and tabular summaries |
-| **numpy** | `>=1.24` | Numerical calculations | Vectorized returns, standard deviation, and cumulative operations |
-| **matplotlib** | `>=3.7` | Diagnostic visual dashboard | Publication-grade 4-panel subplots with custom styling and shading |
+| **Python** | `3.15.2` (tested; older versions not tried) | Core runtime | Standard high-performance scientific programming runtime |
+| **yfinance** | `1.8.0` (pinned) | Market data ingestion | Free, reliable access to global OHLCV history with split/dividend adjustments |
+| **pandas** | `3.1.1` (pinned) | Time series manipulation | Fast indexed operations, date slicing, and tabular summaries |
+| **numpy** | `2.5.5` (pinned) | Numerical calculations | Vectorized returns, standard deviation, and cumulative operations |
+| **matplotlib** | `3.11.2` (pinned) | Diagnostic visual dashboard | Publication-grade 4-panel subplots with custom styling and shading |
 | **argparse** | Standard lib | CLI argument parsing | Clean terminal interface with sensible defaults and flags |
 
 ---
@@ -115,7 +115,7 @@ Given one or more asset tickers and a time window, the pipeline:
 - **Source**: Yahoo Finance API via the `yfinance` library.
 - **Format**: Daily OHLCV from Yahoo Finance; only the adjusted `Close` is used.
 - **Scope**: Any valid Yahoo Finance ticker symbol globally (e.g., `^NSEI`, `RELIANCE.NS`, `TCS.NS`, `AAPL`, `MSFT`, `SPY`).
-- **Horizon**: Configurable via CLI; typically 10–12 years (2014 to present) yielding ~2,700–3,000 trading sessions per symbol.
+- **Horizon**: Configurable via CLI; typically 10–12 years (2014 to present). The benchmark run loaded 3,001 rows for RELIANCE.NS and TCS.NS and 2,988 for ^NSEI.
 - **Preprocessing Applied**:
   - Split and dividend adjustment via `yf.download(..., auto_adjust=True)`, so `Close` is already adjusted, eliminating artificial price drops.
   - Rows with a missing Close are dropped (dropna); no forward-filling.
@@ -126,7 +126,7 @@ Given one or more asset tickers and a time window, the pipeline:
 
 1. **CLI Parameter Ingestion**: Parse user arguments (`--tickers`, `--start`, `--end`, `--risk_free`, `--output_dir`).
 2. **Sequential Market Data Download**: Query Yahoo Finance per ticker; keep the adjusted `Close` series and validate data completeness.
-3. **Return Series Calculation**: Compute daily simple returns (pct_change):
+3. **Return Series Calculation**: Compute daily simple returns from adjusted closes. Gaps are not filled: a missing close removes that day's return and the next day's:
    $$r_t = \frac{P_t}{P_{t-1}} - 1$$
 4. **CAGR Computation**: Determine total duration in years from calendar dates and calculate compound annual growth rate:
    $$\text{CAGR} = \left(\frac{P_{\text{end}}}{P_{\text{start}}}\right)^{\frac{1}{\text{years}}} - 1$$
@@ -157,10 +157,10 @@ Given one or more asset tickers and a time window, the pipeline:
 Data: Yahoo Finance daily closes. First close 2014-01-01 (RELIANCE.NS, TCS.NS) / 2014-01-02 (^NSEI); last close 2026-02-27.
 
 ```bash
-python kpi_pipeline.py --tickers RELIANCE.NS TCS.NS "^NSEI" --start 2014-01-01 --end 2026-03-01
+python kpi_pipeline.py --tickers RELIANCE.NS TCS.NS "^NSEI" --start 2014-01-01 --end 2026-02-28
 ```
 
-`--end` is exclusive and defaults to today, so pin it for repeatable results (2026-03-01 is a Sunday, so the last row is Fri 2026-02-27)
+`--end` is exclusive and defaults to today, so pin it for repeatable results (2026-02-28 is a Saturday, so the last row is Fri 2026-02-27). This exact command produced `outputs/results.json` on 2026-11-28 (Python 3.15.2, pandas 3.1.1, numpy 2.5.5, yfinance 1.8.0); every number in the table below is copied from that file.
 
 | Ticker | Asset Name | CAGR | Sharpe Ratio ($R_f=6.5\%$) | Max Drawdown |
 | --- | --- | :---: | :---: | :---: |
@@ -175,7 +175,7 @@ python kpi_pipeline.py --tickers RELIANCE.NS TCS.NS "^NSEI" --start 2014-01-01 -
 | **CAGR** | $(P_{\text{end}} / P_{\text{start}})^{\frac{1}{\text{years}}} - 1$ | Years = calendar days between first and last close / 365.25 |
 | **Sharpe Ratio** | $\dfrac{\overline{r_t - R_f/252}}{\sigma(r_t - R_f/252)} \times \sqrt{252}$ | Daily simple returns; $R_f$ is annual (default 6.5%, India 10Y G-Sec proxy), converted to daily by $/252$ |
 | **Sortino Ratio** | $\dfrac{\overline{e_t}}{\sqrt{\overline{\min(e_t,0)^2}}} \times \sqrt{252}$, $e_t = r_t - R_f/252$ | Downside deviation over all days (target = daily $R_f$) |
-| **Calmar Ratio** | $\text{CAGR} / \lvert \text{Max DD} \rvert$ | Max DD as defined below |
+| **Calmar Ratio** | $\text{CAGR} / \lvert \text{Max DD} \rvert$ | Uses the same close-based Max DD as the last row (one drawdown definition) |
 | **Max Drawdown** | $\min_t \left(\frac{P_t - \max_{\tau \le t} P_\tau}{\max_{\tau \le t} P_\tau}\right)$ | True lifetime high-water mark decline |
 
 ---
@@ -190,7 +190,8 @@ Finance_KPI/
 ├── Readme.md                     # Project documentation
 └── outputs/                      # Generated artifacts
     ├── kpi_summary_combined.csv  # Consolidated multi-asset metrics table
-    └── *.png                     # 4-panel diagnostic dashboards per ticker
+    ├── results.json              # Run record: parameters, package versions, all KPIs
+    └── *.png                     # 4-panel dashboards per ticker (git-ignored; regenerate with the command above)
 ```
 
 ---
@@ -307,6 +308,7 @@ The pipeline is self-contained and requires no daemon or background server:
 - **Constant risk-free rate**: R_f is a flat 6.5% assumption over the whole window, not the historical 10Y G-Sec yield.
 - **Price index vs adjusted stocks**: `^NSEI` is a price index (dividends excluded) while stock closes are dividend-adjusted, so stock-vs-index comparisons favour the stocks.
 - **252-day convention**: Sharpe and Sortino annualise with 252 days for every market.
+- **Data vintage**: Yahoo Finance can revise history, so a later rerun may differ slightly; compare against `outputs/results.json`.
 
 ---
 
