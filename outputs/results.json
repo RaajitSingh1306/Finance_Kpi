@@ -1,0 +1,68 @@
+{
+  "run_utc": "2026-11-28T17:15:03+00:00",
+  "command": "python kpi_pipeline.py --tickers RELIANCE.NS TCS.NS ^NSEI --start 2014-01-01 --end 2026-02-28",
+  "params": {
+    "tickers": [
+      "RELIANCE.NS",
+      "TCS.NS",
+      "^NSEI"
+    ],
+    "start": "2014-01-01",
+    "end": "2026-02-28",
+    "risk_free": 0.065,
+    "trading_days": 252
+  },
+  "env": {
+    "python": "3.15.2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "pandas": "3.1.1",
+    "numpy": "2.5.5",
+    "yfinance": "1.8.0",
+    "matplotlib": "3.11.2"
+  },
+  "failed": [],
+  "results": [
+    {
+      "ticker": "RELIANCE.NS",
+      "start_date": "2014-01-01",
+      "end_date": "2026-02-27",
+      "start_price": 187.47,
+      "end_price": 1387.48,
+      "cagr_pct": 17.9,
+      "sharpe": 0.519,
+      "sortino": 0.774,
+      "calmar": 0.397,
+      "max_dd_pct": -45.09,
+      "max_dd_date": "2020-03-23",
+      "n_years": 12.16
+    },
+    {
+      "ticker": "TCS.NS",
+      "start_date": "2014-01-01",
+      "end_date": "2026-02-27",
+      "start_price": 791.73,
+      "end_price": 2574.24,
+      "cagr_pct": 10.19,
+      "sharpe": 0.262,
+      "sortino": 0.375,
+      "calmar": 0.253,
+      "max_dd_pct": -40.31,
+      "max_dd_date": "2026-02-24",
+      "n_years": 12.16
+    },
+    {
+      "ticker": "^NSEI",
+      "start_date": "2014-01-02",
+      "end_date": "2026-02-27",
+      "start_price": 6221.15,
+      "end_price": 25178.65,
+      "cagr_pct": 12.19,
+      "sharpe": 0.412,
+      "sortino": 0.564,
+      "calmar": 0.317,
+      "max_dd_pct": -38.44,
+      "max_dd_date": "2020-03-23",
+      "n_years": 12.15
+    }
+  ]
+}

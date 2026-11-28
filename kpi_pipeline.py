@@ -15,8 +15,11 @@ from __future__ import annotations
 
 import argparse
 import logging
+import json
 import os
-from datetime import datetime
+import platform
+import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -90,7 +93,8 @@ def load_data(ticker: str, start: str, end: str) -> pd.DataFrame:
 
     df = df[["Close"]].copy()
     df.index = pd.to_datetime(df.index)
-    df["returns"] = df["Close"].pct_change()
+    # explicit, no forward-fill of gaps (pct_change default differs by pandas version)
+    df["returns"] = df["Close"] / df["Close"].shift(1) - 1.0
     log.info("      %d rows loaded (%s → %s)", len(df),
              df.index[0].date(), df.index[-1].date())
     return df
@@ -99,20 +103,14 @@ def load_data(ticker: str, start: str, end: str) -> pd.DataFrame:
 # Step 2 — KPI computation
 # ---------------------------------------------------------------------------
 
-def max_drawdown(returns: pd.Series) -> float:
-    wealth = (1 + returns).cumprod()
-    drawdown = wealth / wealth.cummax() - 1
-    return float(drawdown.min())
-
-
 def sortino_ratio(returns: pd.Series, rf: float = 0.065) -> float:
     excess = returns - rf / 252
     downside_std = np.sqrt((np.minimum(excess, 0) ** 2).mean()) * np.sqrt(252)
     return excess.mean() * 252 / downside_std if downside_std != 0 else np.nan
 
 
-def calmar_ratio(returns: pd.Series, cagr: float) -> float:
-    max_dd = max_drawdown(returns)
+def calmar_ratio(cagr: float, max_dd: float) -> float:
+    """Calmar = CAGR / |max drawdown|; max_dd is the close-based value reported in the CSV."""
     return cagr / abs(max_dd) if max_dd != 0 else np.nan
 
 
@@ -148,12 +146,11 @@ def calculate_kpis(
         else float("nan")
     )
     sortino = sortino_ratio(returns_clean, risk_free_rate)
-    calmar = calmar_ratio(returns_clean, cagr)
-
     rolling_max = close.cummax()
     drawdown    = (close - rolling_max) / rolling_max
     max_dd      = float(drawdown.min())
     max_dd_date = drawdown.idxmin()
+    calmar = calmar_ratio(cagr, max_dd)
 
     kpis: dict = {
         "ticker":       ticker,
@@ -260,10 +257,32 @@ def save_summary(all_kpis: list[dict], output_dir: Path) -> Path:
 # Entry point
 # ---------------------------------------------------------------------------
 
+def save_run_record(all_kpis: list[dict], failed: list[str], args: argparse.Namespace,
+                    output_dir: Path) -> Path:
+    """Write one JSON file holding every README number plus how it was produced."""
+    import matplotlib
+    record = {
+        "run_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "command": "python kpi_pipeline.py " + " ".join(sys.argv[1:]),
+        "params": {"tickers": args.tickers, "start": args.start, "end": args.end,
+                   "risk_free": args.risk_free, "trading_days": TRADING_DAYS},
+        "env": {"python": platform.python_version(), "platform": platform.platform(),
+                "pandas": pd.__version__, "numpy": np.__version__,
+                "yfinance": yf.__version__, "matplotlib": matplotlib.__version__},
+        "failed": failed,
+        "results": all_kpis,
+    }
+    path = output_dir / "results.json"
+    path.write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
+    log.info("      Run record saved -> %s", path)
+    return path
+
+
 def main() -> None:
     args   = parse_args()
     outdir = Path(args.output_dir)
     all_kpis: list[dict] = []
+    failed: list[str] = []
 
     for ticker in args.tickers:
         log.info("=" * 52)
@@ -276,12 +295,18 @@ def main() -> None:
             all_kpis.append(kpis)
         except Exception as exc:  # noqa: BLE001
             log.error("Failed to process %s: %s", ticker, exc)
+            failed.append(ticker)
 
     if all_kpis:
         save_summary(all_kpis, outdir)
+        save_run_record(all_kpis, failed, args, outdir)
         log.info("✅ Done — %d ticker(s) processed.", len(all_kpis))
     else:
         log.warning("No tickers processed successfully.")
+
+    if failed:
+        log.error("Failed tickers: %s", ", ".join(failed))
+        sys.exit(1)
 
 
 if __name__ == "__main__":
