@@ -13,9 +13,10 @@ env/
 .env
 
 # Generated outputs
-outputs/
+outputs/*
 *.csv
 *.png
+!outputs/kpi_summary_combined.csv
 
 # Jupyter checkpoints
 .ipynb_checkpoints/
