@@ -1,5 +1,5 @@
 {
-  "run_utc": "2026-11-28T17:15:03+00:00",
+  "run_utc": "2026-12-10T11:45:49+00:00",
   "command": "python kpi_pipeline.py --tickers RELIANCE.NS TCS.NS ^NSEI --start 2014-01-01 --end 2026-02-28",
   "params": {
     "tickers": [

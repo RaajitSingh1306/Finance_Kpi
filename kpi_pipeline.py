@@ -221,15 +221,19 @@ def generate_report(
     axes[1, 0].set_title(f"Rolling Sharpe — 252d  (overall: {kpis['sharpe']})")
     axes[1, 0].legend()
 
-    # Panel 4 — Annual returns bar chart
-    df_tmp = df[["returns"]].copy()
+    # Panel 4 — Calendar-year compounded returns bar chart
+    df_tmp = df[["returns"]].dropna().copy()
     df_tmp["year"] = df_tmp.index.year
-    annual = df_tmp.groupby("year")["returns"].mean() * TRADING_DAYS
+    annual = (1.0 + df_tmp["returns"]).groupby(df_tmp["year"]).prod() - 1.0
+    counts = df_tmp.groupby("year")["returns"].size()
+    labels = [f"{y}\n(YTD)" if counts.loc[y] < 200 else str(y) for y in annual.index]
     bar_colors = ["steelblue" if r > 0 else "coral" for r in annual]
-    axes[1, 1].bar(annual.index, annual * 100, color=bar_colors, edgecolor="white")
+    axes[1, 1].bar(range(len(annual)), annual * 100, color=bar_colors, edgecolor="white")
+    axes[1, 1].set_xticks(range(len(annual)))
+    axes[1, 1].set_xticklabels(labels, fontsize=8)
     axes[1, 1].axhline(y=kpis["cagr_pct"], color="coral", linestyle="--",
                         label=f"CAGR {kpis['cagr_pct']}%")
-    axes[1, 1].set_title("Annualised Returns (%)")
+    axes[1, 1].set_title("Calendar-Year Returns (%)")
     axes[1, 1].legend()
 
     plt.tight_layout()

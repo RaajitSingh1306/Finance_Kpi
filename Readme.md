@@ -44,7 +44,7 @@ Given one or more asset tickers and a time window, the pipeline:
   - *Panel 1*: Price vs CAGR trendline
   - *Panel 2*: Drawdown
   - *Panel 3*: Rolling Sharpe (252-day)
-  - *Panel 4*: Annualised mean daily return per calendar year (mean x 252; latest year is partial)
+  - *Panel 4*: Compounded calendar-year returns (latest partial year labeled YTD)
 - **Exports Consolidated Cross-Asset Summaries**: Writes tabular multi-ticker comparisons directly to `outputs/kpi_summary_combined.csv`.
 
 ---
@@ -134,7 +134,7 @@ Given one or more asset tickers and a time window, the pipeline:
    $$\text{Sharpe} = \frac{\overline{r_t - r_f}}{\sigma_{r_t - r_f}} \times \sqrt{252}, \quad r_f = R_f/252$$
 6. **High-Water Mark Drawdown**: Compute rolling maximum and drawdowns:
    $$\text{Drawdown}_t = \frac{P_t - \max_{\tau \le t} P_\tau}{\max_{\tau \le t} P_\tau}, \quad \text{Max DD} = \min_t(\text{Drawdown}_t)$$
-7. **Diagnostic Chart Generation**: Render a 4-panel subplot in matplotlib with Price vs CAGR trendline, Drawdown, Rolling Sharpe 252d, and per-year annualised mean daily return (mean x 252).
+7. **Diagnostic Chart Generation**: Render a 4-panel subplot in matplotlib with Price vs CAGR trendline, Drawdown, Rolling Sharpe 252d, and compounded calendar-year returns.
 8. **Consolidated CSV Export**: Write all ticker metrics (overwriting any previous file) to `outputs/kpi_summary_combined.csv`.
 
 ---
@@ -183,7 +183,7 @@ python kpi_pipeline.py --tickers RELIANCE.NS TCS.NS "^NSEI" --start 2014-01-01 -
 ## 9. Project Structure
 
 ```text
-Finance_KPI/
+Finance_Kpi/
 ├── kpi_pipeline.py               # Production CLI pipeline script
 ├── main.ipynb                    # Interactive exploratory analysis & visualization notebook
 ├── requirements.txt              # Python dependencies (yfinance, pandas, matplotlib, numpy)
@@ -202,7 +202,7 @@ Finance_KPI/
 
 ```bash
 git clone https://github.com/RaajitSingh1306/Finance_Kpi.git
-cd "Finance_KPI"
+cd Finance_Kpi
 
 # Create virtual environment
 python -m venv venv
@@ -293,9 +293,9 @@ The pipeline is self-contained and requires no daemon or background server:
 
 ## 13. Connected Portfolio Projects
 
-- **[Global Market HeatMap](https://github.com/RaajitSingh1306/Global-Equity-Market-Dashboard)**: Scales this single-ticker KPI engine across 35 Indian and US equities with a live Streamlit and Power BI dashboard.
-- **[Nifty Sector Rotation](https://github.com/RaajitSingh1306/Nifty-Sector-Rotation)**: Applies rolling momentum and volatility KPIs to rank and dynamically rebalance across 10 sector indices.
-- **[Volatility Intelligence Platform](https://github.com/RaajitSingh1306/volatility-intelligence-platform)**: Separate project: GARCH(1,1) conditional volatility and HMM regime detection (not part of this pipeline).
+- [Global Market HeatMap](https://github.com/RaajitSingh1306/Global-Equity-Market-Dashboard)
+- [Nifty Sector Rotation](https://github.com/RaajitSingh1306/Nifty-Sector-Rotation)
+- [Volatility Intelligence Platform](https://github.com/RaajitSingh1306/volatility-intelligence-platform)
 
 ---
 
