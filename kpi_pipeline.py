@@ -8,7 +8,7 @@ generates a 4-panel chart per ticker, and saves a combined CSV & JSON summary.
 Usage:
     python kpi_pipeline.py
     python kpi_pipeline.py --tickers RELIANCE.NS TCS.NS --start 2014-01-01
-    python kpi_pipeline.py --check   # fast offline verification of saved outputs & Readme.md
+    python kpi_pipeline.py --check   # fast offline verification of saved outputs & README.md
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Offline check: verify saved outputs/results.json, CSV, and Readme.md consistency",
+        help="Offline check: verify saved outputs/results.json, CSV, and README.md consistency",
     )
     return parser.parse_args(argv)
 
@@ -372,11 +372,11 @@ def save_run_record(
 
 
 def run_offline_check(output_dir: Path = OUTPUT_DIR) -> int:
-    """Verify saved outputs/results.json, outputs/kpi_summary_combined.csv, and Readme.md match."""
+    """Verify saved outputs/results.json, outputs/kpi_summary_combined.csv, and README.md match."""
     root = Path(__file__).resolve().parent
     res_path = root / output_dir / "results.json"
     csv_path = root / output_dir / "kpi_summary_combined.csv"
-    readme_path = root / "Readme.md"
+    readme_path = root / "README.md"
 
     if not res_path.exists() or not csv_path.exists():
         print("FAIL: Missing outputs/results.json or outputs/kpi_summary_combined.csv")
@@ -388,7 +388,7 @@ def run_offline_check(output_dir: Path = OUTPUT_DIR) -> int:
 
     bad = 0
     if rec["run_utc"][:10] not in readme_txt:
-        print(f"FAIL: run_utc date {rec['run_utc'][:10]} missing from Readme.md")
+        print(f"FAIL: run_utc date {rec['run_utc'][:10]} missing from README.md")
         bad += 1
 
     for item in rec["results"]:
@@ -407,14 +407,14 @@ def run_offline_check(output_dir: Path = OUTPUT_DIR) -> int:
         if abs(exp_calmar - item["calmar"]) > 2e-3:
             print(f"FAIL: {t} Calmar={item['calmar']} inconsistent with CAGR/MaxDD={exp_calmar}")
             bad += 1
-        # Verify headline numbers appear in Readme.md
+        # Verify headline numbers appear in README.md
         for val_str in (f"{item['cagr_pct']}%", f"{item['sharpe']:.3f}", f"{item['sortino']:.3f}", f"{item['max_dd_pct']}%"):
             if val_str not in readme_txt:
-                print(f"FAIL: {t} value {val_str} missing from Readme.md")
+                print(f"FAIL: {t} value {val_str} missing from README.md")
                 bad += 1
 
     if bad == 0:
-        print(f"PASS: Finance_KPI offline check ({len(rec['results'])} tickers verified against JSON, CSV, and Readme.md).")
+        print(f"PASS: Finance_KPI offline check ({len(rec['results'])} tickers verified against JSON, CSV, and README.md).")
     return bad
 
 
