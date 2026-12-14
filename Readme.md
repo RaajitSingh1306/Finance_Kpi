@@ -160,13 +160,22 @@ Data: Yahoo Finance daily closes. First close 2014-01-01 (RELIANCE.NS, TCS.NS) /
 python kpi_pipeline.py --tickers RELIANCE.NS TCS.NS "^NSEI" --start 2014-01-01 --end 2026-02-28
 ```
 
-`--end` is exclusive and defaults to today, so pin it for repeatable results (2026-02-28 is a Saturday, so the last row is Fri 2026-02-27). This exact command produced `outputs/results.json` on 2026-11-28 (Python 3.15.2, pandas 3.1.1, numpy 2.5.5, yfinance 1.8.0); every number in the table below is copied from that file.
+`--end` is exclusive and defaults to today, so pin it for repeatable results (2026-02-28 is a Saturday, so the last row is Fri 2026-02-27). This exact command produced `outputs/results.json` on 2026-12-10 (`2026-12-10T11:45:49+00:00`, Python 3.15.2, pandas 3.1.1, numpy 2.5.5, yfinance 1.8.0, matplotlib 3.11.2); every number in the table below comes from `outputs/results.json` and is verified offline via `python kpi_pipeline.py --check`.
 
-| Ticker | Asset Name | CAGR | Sharpe Ratio ($R_f=6.5\%$) | Max Drawdown |
-| --- | --- | :---: | :---: | :---: |
-| `^NSEI` | Nifty 50 Benchmark Index | **12.19%** | **0.412** | **-38.44%** |
-| `RELIANCE.NS` | Reliance Industries Ltd | **17.9%** | **0.519** | **-45.09%** |
-| `TCS.NS` | Tata Consultancy Services | **10.19%** | **0.262** | **-40.31%** |
+| Ticker | Asset Name | CAGR | Sharpe ($R_f=6.5\%$) | Sortino ($R_f=6.5\%$) | Calmar | Max Drawdown |
+| --- | --- | :---: | :---: | :---: | :---: | :---: |
+| `^NSEI` | Nifty 50 Benchmark Index | **12.19%** | **0.412** | **0.564** | **0.317** | **-38.44%** |
+| `RELIANCE.NS` | Reliance Industries Ltd | **17.9%** | **0.519** | **0.774** | **0.397** | **-45.09%** |
+| `TCS.NS` | Tata Consultancy Services | **10.19%** | **0.262** | **0.375** | **0.253** | **-40.31%** |
+
+### Claim Table
+
+| Claim | Evidence file | Caveat |
+| --- | --- | --- |
+| `^NSEI` 2014–2026 CAGR 12.19%, Sharpe 0.412, Sortino 0.564, Max DD -38.44% | `outputs/results.json`, `outputs/kpi_summary_combined.csv` | Price index (`^NSEI` excludes dividends) under constant 6.5% INR risk-free proxy |
+| `RELIANCE.NS` CAGR 17.9%, Sharpe 0.519, Sortino 0.774, Max DD -45.09% | `outputs/results.json`, `outputs/kpi_summary_combined.csv` | Split- and dividend-adjusted closes via `yfinance` (`auto_adjust=True`) |
+| `TCS.NS` CAGR 10.19%, Sharpe 0.262, Sortino 0.375, Max DD -40.31% | `outputs/results.json`, `outputs/kpi_summary_combined.csv` | Max DD trough on 2026-02-24 within the 2014-01-01 to 2026-02-28 window |
+| Edge-case safety (single-day `n_years=0`, all-NaN `Close`, zero downside vol, full-sample Sortino) | `kpi_pipeline.py`, `tests/test_kpi_pipeline.py` | Reference KPI engine formulas reused across `Nifty Sector Rotation` and `Global Market HeatMap` |
 
 ### Mathematical Formulations
 
