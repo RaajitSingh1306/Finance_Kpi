@@ -1,8 +1,8 @@
 # Finance KPI Pipeline — Automated Portfolio Analytics
 
-[![Python](https://img.shields.io/badge/Python-3.12%2B-blue)](#getting-started)
-[![Yahoo Finance](https://img.shields.io/badge/Data-Yahoo%20Finance%20API-orange)](#data--methodology)
-[![Analytics](https://img.shields.io/badge/KPIs-CAGR%20%7C%20Sharpe%20%7C%20Sortino%20%7C%20Calmar-emerald)](#results--evaluation)
+[![Python](https://img.shields.io/badge/Python-3.12%2B-blue)](#6-getting-started--verify)
+[![Yahoo Finance](https://img.shields.io/badge/Data-Yahoo%20Finance%20API-orange)](#3-data--methodology)
+[![Analytics](https://img.shields.io/badge/KPIs-CAGR%20%7C%20Sharpe%20%7C%20Sortino%20%7C%20Calmar-10b981)](#4-results--evaluation)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 An automated financial analytics pipeline that downloads adjusted daily market data via Yahoo Finance, computes quantitative risk-return KPIs (CAGR, Annualized Sharpe, Sortino, Calmar, Maximum Drawdown, and drawdown recovery metrics), generates 4-panel equity diagnostic dashboards, and exports consolidated CSV + JSON summaries in a single command.
