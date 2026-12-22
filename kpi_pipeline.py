@@ -44,6 +44,7 @@ OUTPUT_DIR = Path("outputs")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse command-line arguments for the KPI pipeline."""
     parser = argparse.ArgumentParser(
         description="Finance KPI Pipeline — CAGR, Sharpe, Sortino, Calmar, Max Drawdown"
     )
@@ -122,15 +123,15 @@ def sortino_ratio(
     """
     if trading_days <= 0:
         raise ValueError("trading_days must be positive")
-    clean = pd.Series(returns, dtype=float).replace([np.inf, -np.inf], np.nan).dropna()
-    if clean.empty:
+    clean_returns = pd.Series(returns, dtype=float).replace([np.inf, -np.inf], np.nan).dropna()
+    if clean_returns.empty:
         return float("nan")
-    excess = clean - (rf / trading_days)
-    downside_sq = np.minimum(excess.to_numpy(dtype=float), 0.0) ** 2
-    downside_std = float(np.sqrt(downside_sq.mean()) * np.sqrt(trading_days))
+    excess_returns = clean_returns - (rf / trading_days)
+    downside_squared = np.minimum(excess_returns.to_numpy(dtype=float), 0.0) ** 2
+    downside_std = float(np.sqrt(downside_squared.mean()) * np.sqrt(trading_days))
     if downside_std <= 0.0 or math.isnan(downside_std):
         return float("nan")
-    return float((excess.mean() * trading_days) / downside_std)
+    return float((excess_returns.mean() * trading_days) / downside_std)
 
 
 def calmar_ratio(cagr: float, max_dd: float) -> float:
@@ -143,29 +144,30 @@ def calmar_ratio(cagr: float, max_dd: float) -> float:
 def drawdown_recovery_info(close: pd.Series) -> dict:
     """Compute peak, trough, and recovery date/duration for the worst historical drawdown."""
     rolling_max = close.cummax()
-    dd = (close - rolling_max) / rolling_max
-    trough_ts = dd.idxmin()
-    peak_slice = close.loc[:trough_ts]
-    peak_ts = peak_slice.idxmax()
-    peak_val = float(close.loc[peak_ts])
-    after_trough = close.loc[trough_ts:]
-    recovered = after_trough[after_trough >= peak_val]
-    if len(recovered) > 0 and float(dd.min()) < 0:
-        rec_ts = recovered.index[0]
-        rec_days: int | None = int((rec_ts - peak_ts).days)
-        rec_date = rec_ts.date()
+    drawdown = (close - rolling_max) / rolling_max
+    trough_timestamp = drawdown.idxmin()
+    peak_slice = close.loc[:trough_timestamp]
+    peak_timestamp = peak_slice.idxmax()
+    peak_price = float(close.loc[peak_timestamp])
+    after_trough = close.loc[trough_timestamp:]
+    recovered = after_trough[after_trough >= peak_price]
+    if len(recovered) > 0 and float(drawdown.min()) < 0:
+        recovery_timestamp = recovered.index[0]
+        recovery_days: int | None = int((recovery_timestamp - peak_timestamp).days)
+        recovery_date = recovery_timestamp.date()
     else:
-        rec_days = 0 if float(dd.min()) == 0 else None
-        rec_date = peak_ts.date() if float(dd.min()) == 0 else None
+        recovery_days = 0 if float(drawdown.min()) == 0 else None
+        recovery_date = peak_timestamp.date() if float(drawdown.min()) == 0 else None
     return {
-        "max_dd_peak_date": peak_ts.date(),
-        "max_dd_recovery_date": rec_date,
-        "max_dd_recovery_days": rec_days,
+        "max_dd_peak_date": peak_timestamp.date(),
+        "max_dd_recovery_date": recovery_date,
+        "max_dd_recovery_days": recovery_days,
     }
 
 
-def _round_or_nan(val: float, digits: int) -> float:
-    return float("nan") if (val is None or math.isnan(val)) else round(float(val), digits)
+def _round_or_nan(value: float, digits: int) -> float:
+    """Round a finite float to `digits` decimal places, or return NaN if missing."""
+    return float("nan") if (value is None or math.isnan(value)) else round(float(value), digits)
 
 
 def calculate_kpis(
@@ -195,27 +197,27 @@ def calculate_kpis(
     cagr = (end_price / start_price) ** (1.0 / n_years) - 1.0 if n_years > 0 else float("nan")
 
     if "returns" in df.columns:
-        raw_ret = pd.to_numeric(df["returns"], errors="coerce")
+        raw_returns = pd.to_numeric(df["returns"], errors="coerce")
     else:
-        raw_ret = close / close.shift(1) - 1.0
-    returns_clean = raw_ret.replace([np.inf, -np.inf], np.nan).dropna()
+        raw_returns = close / close.shift(1) - 1.0
+    returns_clean = raw_returns.replace([np.inf, -np.inf], np.nan).dropna()
 
     risk_free_daily = risk_free_rate / trading_days
     excess_returns = returns_clean - risk_free_daily
-    ex_std = float(excess_returns.std(ddof=1)) if len(excess_returns) > 1 else 0.0
+    excess_std = float(excess_returns.std(ddof=1)) if len(excess_returns) > 1 else 0.0
     sharpe = (
-        float((excess_returns.mean() / ex_std) * np.sqrt(trading_days))
-        if ex_std > 0 and not math.isnan(ex_std)
+        float((excess_returns.mean() / excess_std) * np.sqrt(trading_days))
+        if excess_std > 0 and not math.isnan(excess_std)
         else float("nan")
     )
     sortino = sortino_ratio(returns_clean, risk_free_rate, trading_days=trading_days)
 
     rolling_max = close.cummax()
     drawdown = (close - rolling_max) / rolling_max
-    max_dd = float(drawdown.min())
-    max_dd_date = drawdown.idxmin()
-    calmar = calmar_ratio(cagr, max_dd)
-    rec_info = drawdown_recovery_info(close)
+    max_drawdown = float(drawdown.min())
+    max_drawdown_date = drawdown.idxmin()
+    calmar = calmar_ratio(cagr, max_drawdown)
+    recovery_info = drawdown_recovery_info(close)
 
     kpis: dict = {
         "ticker": ticker,
@@ -227,10 +229,10 @@ def calculate_kpis(
         "sharpe": _round_or_nan(sharpe, 3),
         "sortino": _round_or_nan(sortino, 3),
         "calmar": _round_or_nan(calmar, 3),
-        "max_dd_pct": round(max_dd * 100, 2),
-        "max_dd_date": max_dd_date.date(),
+        "max_dd_pct": round(max_drawdown * 100, 2),
+        "max_dd_date": max_drawdown_date.date(),
         "n_years": round(n_years, 2),
-        **rec_info,
+        **recovery_info,
     }
     return kpis, drawdown, excess_returns
 
@@ -258,13 +260,13 @@ def generate_report(
     close.index = pd.to_datetime(close.index)
     days = (close.index - close.index[0]).days.values
     total_days = int(days[-1]) if len(days) else 0
-    start_p = float(close.iloc[0])
-    end_p = float(close.iloc[-1])
-    if total_days > 0 and start_p > 0 and end_p > 0:
-        exact_cagr = (end_p / start_p) ** (365.25 / total_days) - 1.0
-        cagr_line = start_p * (1.0 + exact_cagr) ** (days / 365.25)
+    start_price = float(close.iloc[0])
+    end_price = float(close.iloc[-1])
+    if total_days > 0 and start_price > 0 and end_price > 0:
+        exact_cagr = (end_price / start_price) ** (365.25 / total_days) - 1.0
+        cagr_line = start_price * (1.0 + exact_cagr) ** (days / 365.25)
     else:
-        cagr_line = np.full(len(close), start_p, dtype=float)
+        cagr_line = np.full(len(close), start_price, dtype=float)
     axes[0, 0].plot(close.index, close, color="steelblue", linewidth=0.8, label="Close")
     axes[0, 0].plot(
         close.index,
@@ -290,8 +292,8 @@ def generate_report(
 
     # Panel 3 — Rolling Sharpe (252-day)
     if len(excess_returns) >= TRADING_DAYS:
-        roll = excess_returns.rolling(TRADING_DAYS)
-        rolling_sharpe = (roll.mean() / roll.std()) * np.sqrt(TRADING_DAYS)
+        rolling_returns = excess_returns.rolling(TRADING_DAYS)
+        rolling_sharpe = (rolling_returns.mean() / rolling_returns.std()) * np.sqrt(TRADING_DAYS)
         axes[1, 0].plot(rolling_sharpe.index, rolling_sharpe, color="teal", linewidth=0.8)
     axes[1, 0].axhline(y=1, color="green", linestyle="--", alpha=0.5, label="Sharpe = 1")
     axes[1, 0].axhline(y=0, color="gray", linewidth=0.8)
@@ -299,16 +301,21 @@ def generate_report(
     axes[1, 0].legend()
 
     # Panel 4 — Calendar-year compounded returns bar chart
-    ret_series = close / close.shift(1) - 1.0
-    df_tmp = pd.DataFrame({"returns": ret_series}).dropna()
-    if not df_tmp.empty:
-        df_tmp["year"] = df_tmp.index.year
-        annual = (1.0 + df_tmp["returns"]).groupby(df_tmp["year"]).prod() - 1.0
-        counts = df_tmp.groupby("year")["returns"].size()
-        labels = [f"{y}\n(YTD)" if counts.loc[y] < 200 else str(y) for y in annual.index]
-        bar_colors = ["steelblue" if r > 0 else "coral" for r in annual]
-        axes[1, 1].bar(range(len(annual)), annual * 100, color=bar_colors, edgecolor="white")
-        axes[1, 1].set_xticks(range(len(annual)))
+    return_series = close / close.shift(1) - 1.0
+    annual_df = pd.DataFrame({"returns": return_series}).dropna()
+    if not annual_df.empty:
+        annual_df["year"] = annual_df.index.year
+        annual_returns = (1.0 + annual_df["returns"]).groupby(annual_df["year"]).prod() - 1.0
+        trading_day_counts = annual_df.groupby("year")["returns"].size()
+        labels = [
+            f"{year}\n(YTD)" if trading_day_counts.loc[year] < 200 else str(year)
+            for year in annual_returns.index
+        ]
+        bar_colors = ["steelblue" if ret > 0 else "coral" for ret in annual_returns]
+        axes[1, 1].bar(
+            range(len(annual_returns)), annual_returns * 100, color=bar_colors, edgecolor="white"
+        )
+        axes[1, 1].set_xticks(range(len(annual_returns)))
         axes[1, 1].set_xticklabels(labels, fontsize=8)
     if not math.isnan(kpis["cagr_pct"]):
         axes[1, 1].axhline(
@@ -330,6 +337,7 @@ def generate_report(
 
 
 def save_summary(all_kpis: list[dict], output_dir: Path) -> Path:
+    """Write the combined KPI summary table to CSV."""
     log.info("[4/4] Saving KPI summary ...")
     output_dir.mkdir(parents=True, exist_ok=True)
     summary_path = output_dir / "kpi_summary_combined.csv"
@@ -344,6 +352,7 @@ def save_run_record(
     args: argparse.Namespace,
     output_dir: Path,
 ) -> Path:
+    """Write run metadata, environment versions, and KPI results to JSON."""
     record = {
         "run_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "command": "python kpi_pipeline.py " + " ".join(sys.argv[1:]),
@@ -365,64 +374,65 @@ def save_run_record(
         "failed": failed,
         "results": all_kpis,
     }
-    path = output_dir / "results.json"
-    path.write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
-    log.info("      Run record saved -> %s", path)
-    return path
+    record_path = output_dir / "results.json"
+    record_path.write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
+    log.info("      Run record saved -> %s", record_path)
+    return record_path
 
 
 def run_offline_check(output_dir: Path = OUTPUT_DIR) -> int:
     """Verify saved outputs/results.json, outputs/kpi_summary_combined.csv, and README.md match."""
     root = Path(__file__).resolve().parent
-    res_path = root / output_dir / "results.json"
+    results_path = root / output_dir / "results.json"
     csv_path = root / output_dir / "kpi_summary_combined.csv"
     readme_path = root / "README.md"
 
-    if not res_path.exists() or not csv_path.exists():
+    if not results_path.exists() or not csv_path.exists():
         print("FAIL: Missing outputs/results.json or outputs/kpi_summary_combined.csv")
         return 1
 
-    rec = json.loads(res_path.read_text(encoding="utf-8"))
+    record = json.loads(results_path.read_text(encoding="utf-8"))
     csv_df = pd.read_csv(csv_path).set_index("ticker")
-    readme_txt = readme_path.read_text(encoding="utf-8") if readme_path.exists() else ""
+    readme_text = readme_path.read_text(encoding="utf-8") if readme_path.exists() else ""
 
-    bad = 0
-    if rec["run_utc"][:10] not in readme_txt:
-        print(f"FAIL: run_utc date {rec['run_utc'][:10]} missing from README.md")
-        bad += 1
+    failures = 0
+    if record["run_utc"][:10] not in readme_text:
+        print(f"FAIL: run_utc date {record['run_utc'][:10]} missing from README.md")
+        failures += 1
 
-    for item in rec["results"]:
-        t = item["ticker"]
-        if t not in csv_df.index:
-            print(f"FAIL: ticker {t} missing from CSV")
-            bad += 1
+    for item in record["results"]:
+        ticker = item["ticker"]
+        if ticker not in csv_df.index:
+            print(f"FAIL: ticker {ticker} missing from CSV")
+            failures += 1
             continue
-        row = csv_df.loc[t]
-        for col in ("cagr_pct", "sharpe", "sortino", "calmar", "max_dd_pct", "n_years"):
-            if abs(float(row[col]) - float(item[col])) > 1e-6:
-                print(f"FAIL: {t} {col} mismatch CSV={row[col]} vs JSON={item[col]}")
-                bad += 1
+        row = csv_df.loc[ticker]
+        for column in ("cagr_pct", "sharpe", "sortino", "calmar", "max_dd_pct", "n_years"):
+            if abs(float(row[column]) - float(item[column])) > 1e-6:
+                print(f"FAIL: {ticker} {column} mismatch CSV={row[column]} vs JSON={item[column]}")
+                failures += 1
         # Verify Calmar mathematical consistency on saved numbers
-        exp_calmar = round((item["cagr_pct"] / 100.0) / abs(item["max_dd_pct"] / 100.0), 3)
-        if abs(exp_calmar - item["calmar"]) > 2e-3:
-            print(f"FAIL: {t} Calmar={item['calmar']} inconsistent with CAGR/MaxDD={exp_calmar}")
-            bad += 1
+        expected_calmar = round((item["cagr_pct"] / 100.0) / abs(item["max_dd_pct"] / 100.0), 3)
+        if abs(expected_calmar - item["calmar"]) > 2e-3:
+            print(f"FAIL: {ticker} Calmar={item['calmar']} inconsistent with CAGR/MaxDD={expected_calmar}")
+            failures += 1
         # Verify headline numbers appear in README.md
-        for val_str in (f"{item['cagr_pct']}%", f"{item['sharpe']:.3f}", f"{item['sortino']:.3f}", f"{item['max_dd_pct']}%"):
-            if val_str not in readme_txt:
-                print(f"FAIL: {t} value {val_str} missing from README.md")
-                bad += 1
+        for value_str in (f"{item['cagr_pct']}%", f"{item['sharpe']:.3f}", f"{item['sortino']:.3f}", f"{item['max_dd_pct']}%"):
+            if value_str not in readme_text:
+                print(f"FAIL: {ticker} value {value_str} missing from README.md")
+                failures += 1
 
-    if bad == 0:
-        print(f"PASS: Finance_KPI offline check ({len(rec['results'])} tickers verified against JSON, CSV, and README.md).")
-    return bad
+    if failures == 0:
+        print(f"PASS: Finance_KPI offline check ({len(record['results'])} tickers verified against JSON, CSV, and README.md).")
+    return failures
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Run the KPI pipeline CLI or perform an offline consistency check."""
     args = parse_args(argv)
-    outdir = Path(args.output_dir)
+    output_dir = Path(args.output_dir)
     if args.check:
-        sys.exit(1 if run_offline_check(outdir) else 0)
+        sys.exit(1 if run_offline_check(output_dir) else 0)
 
     all_kpis: list[dict] = []
     failed: list[str] = []
@@ -433,16 +443,16 @@ def main(argv: list[str] | None = None) -> None:
         log.info("=" * 52)
         try:
             df = load_data(ticker, args.start, args.end)
-            kpis, drawdown, excess_ret = calculate_kpis(df, ticker, args.risk_free)
-            generate_report(df, kpis, drawdown, excess_ret, outdir)
+            kpis, drawdown, excess_returns = calculate_kpis(df, ticker, args.risk_free)
+            generate_report(df, kpis, drawdown, excess_returns, output_dir)
             all_kpis.append(kpis)
         except Exception as exc:  # noqa: BLE001
             log.error("Failed to process %s: %s", ticker, exc)
             failed.append(ticker)
 
     if all_kpis:
-        save_summary(all_kpis, outdir)
-        save_run_record(all_kpis, failed, args, outdir)
+        save_summary(all_kpis, output_dir)
+        save_run_record(all_kpis, failed, args, output_dir)
         log.info("Done — %d ticker(s) processed.", len(all_kpis))
     else:
         log.warning("No tickers processed successfully.")

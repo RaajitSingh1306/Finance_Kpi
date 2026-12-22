@@ -7,6 +7,20 @@
 
 An automated financial analytics pipeline that downloads adjusted daily market data via Yahoo Finance, computes quantitative risk-return KPIs (CAGR, Annualized Sharpe, Sortino, Calmar, Maximum Drawdown, and drawdown recovery metrics), generates 4-panel equity diagnostic dashboards, and exports consolidated CSV + JSON summaries in a single command.
 
+## Quick Start & Repo Layout
+
+```bash
+pip install -r requirements.txt pytest
+python kpi_pipeline.py --check          # offline verification of outputs & README.md
+python -m pytest -q                     # run offline unit tests
+python kpi_pipeline.py --tickers RELIANCE.NS TCS.NS "^NSEI" --start 2014-01-01 --end 2026-02-28
+```
+
+- `kpi_pipeline.py` — main CLI pipeline (download, KPI math, 4-panel charts, CSV/JSON export, `--check`)
+- `tests/test_kpi_pipeline.py` — offline unit and artifact-sync tests
+- `outputs/` — saved benchmark `results.json` and `kpi_summary_combined.csv`
+- `main.ipynb` — interactive exploratory notebook
+
 ## Table of Contents
 
 - [1. Overview & Architecture](#1-overview--architecture)
