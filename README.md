@@ -80,6 +80,8 @@ Benchmark run (`outputs/results.json`, run date `2026-12-10`, window `2014-01-01
 | `RELIANCE.NS` | Reliance Industries Ltd | **17.9%** | **0.519** | **0.774** | **0.397** | **-45.09%** |
 | `TCS.NS` | Tata Consultancy Services | **10.19%** | **0.262** | **0.375** | **0.253** | **-40.31%** |
 
+![Nifty 50 4-panel KPI diagnostic chart](outputs/kpi_report_NSEI.png)
+
 **What didn't work / caveats:** `^NSEI` excludes dividends while stock tickers include them; `TCS.NS` Max DD trough occurred on `2026-02-24`.
 
 ## Project limitations
