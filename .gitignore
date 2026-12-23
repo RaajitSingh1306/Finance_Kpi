@@ -29,3 +29,4 @@ Thumbs.db
 .idea/
 !outputs/kpi_summary_combined.csv
 !outputs/results.json
+!outputs/kpi_report_NSEI.png
