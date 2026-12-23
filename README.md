@@ -1,6 +1,6 @@
 # Finance KPI Pipeline — Automated Portfolio Analytics
 
-**Status:** Working   ·   **Demo:** none (CLI tool exporting CSV, JSON, and 4-panel PNG charts)
+**Status:** Working   ·   **Demo:** none (CLI tool exporting CSV, JSON, and 4-panel PNG charts)   ·   **Repo:** [GitHub](https://github.com/RaajitSingh1306/Finance_Kpi)
 
 Downloads adjusted daily OHLCV from Yahoo Finance and computes standardized risk-return KPIs (CAGR, Sharpe, Sortino, Calmar, Max Drawdown & recovery days) with 4-panel diagnostic charts in one command. On the saved 2014–2026 benchmark (`R_f = 6.5%`), **`RELIANCE.NS` achieves 17.9% CAGR / 0.519 Sharpe** vs **`^NSEI` 12.19% CAGR / 0.412 Sharpe** and **`TCS.NS` 10.19% CAGR / 0.262 Sharpe**.
 
